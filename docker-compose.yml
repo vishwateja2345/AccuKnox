@@ -1,0 +1,25 @@
+# Local demo:  docker compose up --build   ->  http://localhost:4499
+services:
+  wisecow:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: wisecow:local
+    container_name: wisecow
+    ports:
+      - "4499:4499"
+    environment:
+      PORT: "4499"
+      LOG_LEVEL: "INFO"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:4499/healthz', timeout=2).status == 200 else 1)"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
