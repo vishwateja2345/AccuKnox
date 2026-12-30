@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: wisecow
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+  - hpa.yaml
+  - networkpolicy.yaml
+  # clusterissuer.yaml is intentionally NOT included: it is cluster-scoped
+  # and applied once per cluster (kubectl apply -f k8s/clusterissuer.yaml),
+  # not on every app deploy.
+images:
+  # CI overrides the tag with the commit SHA at deploy time, e.g.
+  #   kustomize edit set image ghcr.io/vishwateja2345/wisecow=ghcr.io/vishwateja2345/wisecow:<sha>
+  - name: ghcr.io/vishwateja2345/wisecow
+    newTag: latest
+commonLabels:
+  app.kubernetes.io/part-of: accuknox-assignment
