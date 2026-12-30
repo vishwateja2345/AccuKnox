@@ -1,0 +1,149 @@
+name: CI/CD
+
+# Build, test, scan and publish the Wisecow image on every push / PR.
+# On pushes to main the image is pushed to GHCR and (challenge requirement)
+# automatically deployed to Kubernetes when a KUBE_CONFIG secret is present.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Least-privilege default; the publish job opts into packages:write itself.
+permissions:
+  contents: read
+
+env:
+  IMAGE_NAME: wisecow
+
+jobs:
+  test:
+    name: Lint & unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install linter
+        run: pip install ruff
+
+      - name: Lint (ruff)
+        run: ruff check app scripts tests
+
+      - name: Unit tests (stdlib unittest, no extra deps)
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Validate Kubernetes + workflow YAML
+        run: |
+          pip install pyyaml
+          python3 - <<'PY'
+          import glob, yaml
+          for path in sorted(glob.glob("k8s/*.yaml") + glob.glob(".github/workflows/*.yml") + ["docker-compose.yml"]):
+              with open(path) as fh:
+                  list(yaml.safe_load_all(fh))
+              print("ok", path)
+          PY
+
+  build-and-push:
+    name: Build, scan & push image
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write        # push to ghcr.io
+      security-events: write # upload Trivy SARIF results
+    outputs:
+      image: ${{ steps.meta.outputs.tags }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: "Image metadata (tags: latest + commit SHA)"
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest
+            type=sha,format=long
+
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          # PRs build (to prove the Dockerfile works) but never push.
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Scan image for vulnerabilities (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}:sha-${{ github.sha }}
+          format: sarif
+          output: trivy-results.sarif
+          severity: CRITICAL,HIGH
+          exit-code: "0"   # report findings; flip to "1" to gate releases
+
+      - name: Upload Trivy results to GitHub Security tab
+        if: github.event_name != 'pull_request'
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-results.sarif
+
+  deploy:
+    name: Deploy to Kubernetes (challenge)
+    needs: build-and-push
+    # Only deploy from main, never from PRs or forks.  The job additionally
+    # no-ops cleanly when no KUBE_CONFIG secret is configured, so forks and
+    # fresh clones stay green (see README "CI/CD setup").
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for KUBE_CONFIG secret
+        id: kubeconfig
+        env:
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+        run: |
+          if [ -n "$KUBE_CONFIG" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::KUBE_CONFIG secret not set - skipping deploy. See README for setup."
+          fi
+
+      - name: Set up kubectl
+        if: steps.kubeconfig.outputs.present == 'true'
+        uses: azure/setup-kubectl@v4
+
+      - name: Deploy with kustomize (pin image to this commit)
+        if: steps.kubeconfig.outputs.present == 'true'
+        env:
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+        run: |
+          mkdir -p "$HOME/.kube"
+          echo "$KUBE_CONFIG" | base64 --decode > "$HOME/.kube/config"
+          chmod 600 "$HOME/.kube/config"
+
+          # Pin the exact image built from this commit - never deploy a
+          # floating tag to production.
+          sed -i "s|newTag:.*|newTag: sha-${{ github.sha }}|" k8s/kustomization.yaml
+
+          kubectl apply -k k8s/
+          kubectl -n wisecow rollout status deployment/wisecow --timeout=180s
+          kubectl -n wisecow get pods,svc,ingress
