@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: wisecow
+  labels:
+    app.kubernetes.io/name: wisecow
+    # Pod Security Standards: enforce the "restricted" profile for this
+    # namespace.  The Deployment is written to satisfy it (non-root,
+    # read-only root filesystem, all capabilities dropped, seccomp).
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
