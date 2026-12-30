@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: wisecow
+  namespace: wisecow
+  labels:
+    app.kubernetes.io/name: wisecow
+spec:
+  # ClusterIP: the Ingress is the public entry point and terminates TLS.
+  # For a quick demo without an ingress controller you can instead use:
+  #   kubectl -n wisecow port-forward svc/wisecow 4499:80
+  # or change type to LoadBalancer on a cloud cluster (then TLS must be
+  # terminated at the cloud load balancer / with a cert on the Service).
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: wisecow
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
