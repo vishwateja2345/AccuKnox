@@ -1,0 +1,30 @@
+# cert-manager issuers for TLS.  Apply once per cluster:
+#   kubectl apply -f k8s/clusterissuer.yaml
+# Requires cert-manager to be installed first (see README "TLS setup").
+---
+# Production: free, auto-renewing certificates from Let's Encrypt.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-prod
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    # TODO(owner): use a real email - Let's Encrypt sends expiry warnings here.
+    email: gangishettyvishwateja@gmail.com
+    privateKeySecretRef:
+      name: letsencrypt-prod-account-key
+    solvers:
+      - http01:
+          ingress:
+            class: nginx
+---
+# Local demo fallback: self-signed certificate, no public DNS needed.
+# To use it, change the Ingress annotation to:
+#   cert-manager.io/cluster-issuer: wisecow-selfsigned
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: wisecow-selfsigned
+spec:
+  selfSigned: {}
