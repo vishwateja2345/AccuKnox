@@ -1,0 +1,35 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: wisecow
+  namespace: wisecow
+  labels:
+    app.kubernetes.io/name: wisecow
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: wisecow
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Only the ingress controller namespace may talk to the pods.
+    # Adjust the namespace selector if your controller lives elsewhere.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - protocol: TCP
+          port: 4499
+  egress:
+    # Wisecow needs no outbound access except DNS.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
