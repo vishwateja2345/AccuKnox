@@ -1,0 +1,38 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: wisecow
+  namespace: wisecow
+  labels:
+    app.kubernetes.io/name: wisecow
+  annotations:
+    # --- TLS (challenge requirement) -------------------------------------
+    # cert-manager watches this Ingress and automatically obtains + renews
+    # a Let's Encrypt certificate into the Secret named below.
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    # Force HTTPS: plain HTTP requests get a 308 redirect to HTTPS.
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    # HSTS: browsers remember to only use HTTPS for this host.
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      more_set_headers "Strict-Transport-Security: max-age=31536000; includeSubDomains";
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        # TODO(owner): replace with your real DNS name pointing at the
+        # ingress controller.  For a local kind/minikube demo use the
+        # self-signed issuer in clusterissuer.yaml instead (see README).
+        - wisecow.example.com
+      secretName: wisecow-tls
+  rules:
+    - host: wisecow.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: wisecow
+                port:
+                  name: http
