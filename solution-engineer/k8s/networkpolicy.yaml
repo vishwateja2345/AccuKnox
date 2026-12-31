@@ -1,0 +1,13 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: dvwa-isolation, namespace: dvwa-lab}
+spec:
+  podSelector: {matchLabels: {app: dvwa}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+  - from: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: dvwa-lab}}}]
+    ports: [{port: 80, protocol: TCP}]
+  egress:
+  - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}}]
+    ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+  # No internet egress: a compromised DVWA pod cannot call out / exfiltrate.

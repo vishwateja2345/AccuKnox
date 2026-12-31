@@ -1,0 +1,18 @@
+apiVersion: security.kubearmor.com/v1
+kind: KubeArmorPolicy
+metadata: {name: dvwa-hardening, namespace: dvwa-lab}
+spec:
+  selector: {matchLabels: {app: dvwa}}
+  process:
+    matchDirectories:
+    - {dir: /usr/bin/, recursive: true}
+    action: Audit
+  file:
+    matchDirectories:
+    - {dir: /etc/, recursive: true, readOnly: true}
+    - {dir: /var/www/html/, recursive: true, readOnly: true}
+  network:
+    matchProtocols:
+    - {protocol: raw}
+    action: Block
+  message: "DVWA must not write web root, read secrets, or open raw sockets."

@@ -1,0 +1,15 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata: {name: require-resource-limits}
+spec:
+  validationFailureAction: Enforce
+  rules:
+  - name: check-limits
+    match: {resources: {kinds: [Pod]}}
+    validate:
+      message: "CPU/memory limits are required (prevents noisy-neighbour / DoS)."
+      pattern:
+        spec:
+          containers:
+          - resources:
+              limits: {cpu: "?*", memory: "?*"}

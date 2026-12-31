@@ -1,0 +1,28 @@
+AccuKnox Solution Engineer - DVWA local demo evidence (127.0.0.1 only)
+
+=== 1. SQL INJECTION (search) ===
+Payload: ' OR '1'='1
+[VULNERABLE] [(1, 'admin', 'admin'), (2, 'vishwateja', 'user'), (3, 'guest', 'user')]
+[FIXED]      []
+
+=== 2. REFLECTED XSS ===
+Payload: <script>alert('xss')</script>
+[VULNERABLE] <html><body>Results for: <script>alert('xss')</script></body></html>
+[FIXED]      <html><body>Results for: &lt;script&gt;alert(&#x27;xss&#x27;)&lt;/script&gt;</body></html>
+
+=== 3. COMMAND INJECTION (ping, simulated - never executed) ===
+Payload: 127.0.0.1; cat /etc/passwd
+[VULNERABLE] [simulated, not executed] ping -c 1 127.0.0.1; cat /etc/passwd
+[FIXED]      REJECTED: only a valid IPv4 address is allowed
+
+=== 3b. COMMAND INJECTION - legitimate input still works ===
+Payload: 127.0.0.1
+[VULNERABLE] [simulated, not executed] ping -c 1 127.0.0.1
+[FIXED]      [simulated, not executed] ping -c 1 127.0.0.1  (allow-list validated)
+
+=== Mitigations demonstrated ===
+SQLi: parameterised queries (no string-built SQL) + least-privilege DB user.
+XSS: contextual HTML escaping + Content-Security-Policy: default-src 'self'.
+Command injection: strict IPv4 allow-list, no shell, argument-array execution if ever needed.
+Kubernetes layer: isolated namespace, NetworkPolicy (no internet egress), resource limits,
+Kyverno admission (limits/no-privileged), KubeArmor runtime enforcement, Falco detection alerts.

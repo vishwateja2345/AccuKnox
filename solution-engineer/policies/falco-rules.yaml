@@ -1,0 +1,11 @@
+# Falco custom rules (excerpt) - detection layer
+- rule: DVWA Shell Spawned
+  desc: Shell spawned inside DVWA container (possible command injection / RCE)
+  condition: container.name = "dvwa" and proc.name in (bash, sh, nc, curl, wget)
+  output: "Shell in DVWA (user=%user.name cmd=%proc.cmdline container=%container.name)"
+  priority: CRITICAL
+- rule: DVWA Sensitive File Read
+  desc: DVWA read /etc/shadow or service-account token
+  condition: container.name = "dvwa" and fd.name in (/etc/shadow, /var/run/secrets/kubernetes.io/serviceaccount/token)
+  output: "Sensitive file read in DVWA (file=%fd.name cmd=%proc.cmdline)"
+  priority: CRITICAL

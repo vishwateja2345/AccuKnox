@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: dvwa, namespace: dvwa-lab, labels: {app: dvwa}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: dvwa}}
+  template:
+    metadata: {labels: {app: dvwa}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: false, seccompProfile: {type: RuntimeDefault}}
+      containers:
+      - name: dvwa
+        image: vulnerables/web-dvwa:latest
+        ports: [{containerPort: 80}]
+        resources:
+          requests: {cpu: 100m, memory: 128Mi}
+          limits: {cpu: 500m, memory: 512Mi}
+        readinessProbe: {httpGet: {path: /login.php, port: 80}, initialDelaySeconds: 10}
+        livenessProbe: {httpGet: {path: /login.php, port: 80}, initialDelaySeconds: 30}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities: {drop: [ALL]}
